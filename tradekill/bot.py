@@ -78,9 +78,10 @@ def main():
         except Exception as e:
             log.exception("error en ciclo: %s", e)
             heartbeat(mode, c, running=True, error=f"{type(e).__name__}: {e}"[:300], cycles=st.get("cycles", 0))
-        if guard.halted:
-            log.error("%s. Bot detenido, posiciones con stop activo. Revisa manualmente.", guard.reason)
-            break
+        if guard.halted and not st.get("halt_logged"):
+            log.error("%s. No se abrirán operaciones nuevas; las posiciones siguen con su stop. Revisa manualmente.", guard.reason)
+            st["halt_logged"] = True
+            st.setdefault("events", []).append(f"{time.strftime('%H:%M:%S')} KILL SWITCH: {guard.reason}. Pausado, sin operaciones nuevas")
         time.sleep(a.poll)
 
 
