@@ -4,7 +4,7 @@ from .config import Config
 from .data import make_exchange, fetch_ohlcv_df
 from .executor import PaperExecutor, ExchangeExecutor, SpotExecutor
 from .risk import RiskGuard, position_size
-from .strategy import add_indicators, decide
+from .strategy import add_indicators, decide, explain
 
 log = logging.getLogger("tradekill")
 LIVE_PHRASE = "ENTIENDO QUE PUEDO PERDER DINERO"
@@ -109,14 +109,14 @@ def read_control():
         return {}
 
 
-def write_status(c, mode, eq, start_eq, guard, prices, positions, ctl, events):
+def write_status(c, mode, eq, start_eq, guard, prices, positions, ctl, events, diag=None):
     (Path("state") / "status.json").write_text(json.dumps({
         "updated": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "mode": mode, "market": c.market,
         "equity": eq, "start_equity": start_eq, "peak": guard.peak, "day_start": guard.day_start, "halted": guard.halted,
         "halt_reason": guard.reason, "paused": bool(ctl.get("paused")), "prices": prices,
         "positions": positions, "limits": {"risk_per_trade": c.risk_per_trade, "max_drawdown": c.max_drawdown,
         "daily_loss_limit": c.daily_loss_limit, "max_leverage": c.max_leverage},
-        "events": events[-50:]}, indent=2, default=str))
+        "diagnostics": diag or {}, "events": events[-50:]}, indent=2, default=str))
 
 
 def cycle(c, mode, ex, data_ex, st, guard):
@@ -157,11 +157,23 @@ def cycle(c, mode, ex, data_ex, st, guard):
         ts = str(closed.index[-1])
         if st["last"].get(s) == ts:
             continue
-        st["last"][s] = ts
         row = add_indicators(closed, c).iloc[-1]
         act, data = decide(row, pos, c)
+        diag = explain(row, pos, c)
+        diag["candle"] = ts
+        st.setdefault("diag", {})[s] = diag
+        log.info("VELA %s %s: %s", s, ts, diag["text"])
+        if act == "open" and not can_open:
+            msg = "pausado" if ctl.get("paused") else "límite de pérdida diaria o kill switch"
+            log.warning("Señal de %s ignorada: %s", s, msg)
+            events.append(f"{time.strftime('%H:%M:%S')} SEÑAL IGNORADA {s}: {msg}")
         if act == "open" and can_open:
             side, stop = data
+            if (side == "long" and stop >= prices[s]) or (side == "short" and stop <= prices[s]):
+                log.warning("Señal de %s descartada: el precio actual %.2f ya cruzó el stop %.2f", s, prices[s], stop)
+                events.append(f"{time.strftime('%H:%M:%S')} SEÑAL DESCARTADA {s}: precio ya bajo el stop")
+                st["last"][s] = ts
+                continue
             other = sum(abs(p["qty"]) * prices.get(k, p["entry"]) for k, p in (ex.pos if mode == "paper" else st["pos"]).items())
             qty = position_size(eq, prices[s], stop, c, other)
             if qty > 0:
@@ -177,10 +189,11 @@ def cycle(c, mode, ex, data_ex, st, guard):
         elif act == "trail" and pos:
             ex.move_stop(s, data) if mode == "paper" else ex.move_stop(s, data, pos["side"], pos["qty"])
             pos["stop"] = data
+        st["last"][s] = ts
     positions = ex.pos if mode == "paper" else st["pos"]
     log.info("equity=%.2f peak=%.2f posiciones=%s", eq, guard.peak, list(positions))
     st.setdefault("start_equity", eq)
-    write_status(c, mode, eq, st["start_equity"], guard, prices, positions, ctl, events)
+    write_status(c, mode, eq, st["start_equity"], guard, prices, positions, ctl, events, st.get("diag"))
 
 
 if __name__ == "__main__":

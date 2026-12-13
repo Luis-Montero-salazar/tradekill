@@ -43,3 +43,21 @@ def decide(row, pos, c):
         if new < pos["stop"]:
             return "trail", new
     return None, None
+
+
+def explain(row, pos, c):
+    """Resumen legible de por qué se abre o no una operación en la última vela cerrada."""
+    if any(pd.isna(row[k]) for k in ("atr", "ema", "hh", "ll", "exit_hh", "exit_ll")):
+        return dict(text="faltan velas para calcular indicadores")
+    close, hh, ema = float(row["close"]), float(row["hh"]), float(row["ema"])
+    if pos is not None:
+        txt = "ya hay posición abierta"
+    elif close <= hh and close <= ema:
+        txt = f"sin ruptura (cierre {close:.2f} <= máximo 20 velas {hh:.2f}) y bajo la EMA ({ema:.2f})"
+    elif close <= hh:
+        txt = f"sin ruptura: cierre {close:.2f} <= máximo de {c.entry_lookback} velas {hh:.2f}"
+    elif close <= ema:
+        txt = f"hay ruptura pero el precio {close:.2f} está bajo la EMA{c.ema_trend} ({ema:.2f}): filtro de tendencia bloquea"
+    else:
+        txt = "SEÑAL DE COMPRA"
+    return dict(close=close, hh=hh, ema=ema, atr=float(row["atr"]), text=txt)
