@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeKill, panel de control</title>
+<style>
+:root{
+  --bg:#f3f1ec; --card:#fbfaf7; --ink:#1d2327; --muted:#69727a; --line:#dcd8cf;
+  --good:#1d6b44; --bad:#a32a22; --warn:#8a5a00; --accent:#1f3b4d;
+  --mono:"Cascadia Mono","Consolas","Menlo","Courier New",monospace;
+  --sans:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--sans)}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:14px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;letter-spacing:.02em}
+#upd{color:var(--muted);font-size:13px}
+main{max-width:1100px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
+#mode{padding:14px 18px;font-weight:700;letter-spacing:.06em;border:2px solid;border-radius:4px}
+#mode small{display:block;font-weight:400;letter-spacing:0;margin-top:2px}
+.m-paper{background:#e8eef2;border-color:#9fb4c2;color:#1f3b4d}
+.m-testnet{background:#f6ecd2;border-color:#c9a64b;color:#6b4a00}
+.m-live{background:#b3261e;border-color:#7d1610;color:#fff;font-size:18px}
+.m-none{background:#e6e3dc;border-color:var(--line);color:var(--muted)}
+#stale{display:none;background:#f6ecd2;border:1px solid #c9a64b;color:#6b4a00;padding:10px 14px;border-radius:4px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 18px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
+.big{font:600 28px var(--mono)}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:600;font-size:14px}
+.b-on{background:#dcebe1;color:var(--good)} .b-pause{background:#f6ecd2;color:var(--warn)} .b-halt{background:#f3d9d6;color:var(--bad)} .b-none{background:#e6e3dc;color:var(--muted)}
+.bar{height:14px;background:#e6e3dc;border-radius:2px;overflow:hidden;margin:10px 0 4px}
+.bar>div{height:100%;width:0;background:var(--good);transition:width .4s}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
+td{padding:8px;border-bottom:1px solid #ebe8e0}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+.empty{color:var(--muted);padding:8px 0}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 12px}
+dt{color:var(--muted)} dd{margin:0;font-family:var(--mono);text-align:right}
+#events{font:13px/1.6 var(--mono);max-height:260px;overflow:auto;margin:0;padding:0;list-style:none}
+#events li{padding:2px 0;border-bottom:1px dotted var(--line)}
+.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button{font:600 15px var(--sans);padding:10px 18px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+button:focus-visible{outline:3px solid #6aa0c0;outline-offset:2px}
+button.sec{background:var(--card);color:var(--accent)}
+button.danger{background:#a32a22;border-color:#7d1610}
+button:disabled{opacity:.5;cursor:not-allowed}
+.note{color:var(--muted);font-size:13px;margin:10px 0 0}
+#overlay{display:none;position:fixed;inset:0;background:rgba(20,25,28,.55);align-items:center;justify-content:center;padding:20px}
+#overlay.show{display:flex}
+.dlg{background:var(--card);max-width:440px;width:100%;padding:22px;border-radius:6px;border:1px solid var(--line)}
+.dlg h3{margin:0 0 8px;font-size:18px}
+.dlg .actions{margin-top:18px;justify-content:flex-end}
+#msg{font-size:13px;color:var(--muted);min-height:18px}
+</style>
+</head>
+<body>
+<header><h1>TradeKill, panel de control</h1><span id="upd">Esperando datos</span></header>
+<main>
+  <div id="mode" class="m-none">SIN DATOS</div>
+  <div id="stale"></div>
+
+  <div class="grid">
+    <div class="card"><h2>Estado del bot</h2><span id="state" class="badge b-none">Sin datos</span><div id="stateSub" class="sub"></div></div>
+    <div class="card"><h2>Capital actual</h2><div id="equity" class="big">-</div><div id="market" class="sub"></div></div>
+    <div class="card"><h2>Resultado de hoy</h2><div id="dayPnl" class="big">-</div><div id="dayPct" class="sub"></div></div>
+    <div class="card"><h2>Resultado total</h2><div id="totPnl" class="big">-</div><div id="totSub" class="sub"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Caída desde el máximo frente al límite</h2>
+    <div><span id="ddNow" class="big">-</span> <span id="ddLim" class="sub"></span></div>
+    <div class="bar"><div id="ddBar"></div></div>
+    <div id="ddSub" class="sub">Si la caída llega al límite, el bot se detiene solo (kill switch).</div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+    <div class="card"><h2>Precios</h2><table><thead><tr><th>Par</th><th class="n">Precio</th></tr></thead><tbody id="prices"></tbody></table></div>
+    <div class="card"><h2>Límites de riesgo</h2><dl id="limits"><dt>Sin datos</dt><dd></dd></dl></div>
+  </div>
+
+  <div class="card">
+    <h2>Posiciones abiertas</h2>
+    <table><thead><tr><th>Par</th><th>Lado</th><th class="n">Entrada</th><th class="n">Stop</th><th class="n">Cantidad</th><th class="n">Ganancia no realizada</th></tr></thead><tbody id="positions"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>Controles</h2>
+    <div class="actions">
+      <button id="btnPause" class="sec">Pausar nuevas operaciones</button>
+      <button id="btnClose" class="danger">Cerrar todas las posiciones</button>
+      <span id="msg" role="status"></span>
+    </div>
+    <p class="note">El bot decide solo cuándo comprar y vender. Este panel no puede abrir operaciones: únicamente puede pausar las nuevas o cerrar las que ya están abiertas.</p>
+  </div>
+
+  <div class="card"><h2>Registro de eventos recientes</h2><ul id="events"><li class="empty">Sin eventos</li></ul></div>
+</main>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dlg">
+    <h3 id="dlgT">¿Cerrar todas las posiciones?</h3>
+    <p>El bot cerrará al precio de mercado todas las posiciones abiertas en su próximo ciclo. Esto puede registrar pérdidas.</p>
+    <div class="actions"><button id="dlgNo" class="sec">Cancelar</button><button id="dlgYes" class="danger">Sí, cerrar todo</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const STALE_MS = 3 * 60 * 1000;
+let paused = false, lastData = null;
+
+function money(v, sign){
+  if (typeof v !== "number" || !isFinite(v)) return "-";
+  const s = Math.abs(v).toLocaleString("es-MX", {minimumFractionDigits:2, maximumFractionDigits:2});
+  return (v < 0 ? "-" : sign && v > 0 ? "+" : "") + "$" + s;
+}
+function num(v, d){
+  if (typeof v !== "number" || !isFinite(v)) return "-";
+  return v.toLocaleString("es-MX", {minimumFractionDigits:d ?? 2, maximumFractionDigits:d ?? 2});
+}
+function pct(v, d){ return typeof v === "number" && isFinite(v) ? (v*100).toFixed(d ?? 2) + " %" : "-"; }
+function cls(el, v){ el.classList.toggle("pos", v > 0); el.classList.toggle("neg", v < 0); }
+function txt(tag, text, c){ const e = document.createElement(tag); e.textContent = text; if (c) e.className = c; return e; }
+
+function render(d){
+  lastData = d;
+  const empty = !d || d.empty;
+  const mode = $("mode");
+  const modes = {
+    paper:["SIMULACIÓN","Operaciones ficticias con precios reales. No se usa dinero.","m-paper"],
+    testnet:["TESTNET","Red de pruebas de Binance. Dinero de práctica.","m-testnet"],
+    live:["DINERO REAL","Las operaciones usan dinero real de tu cuenta.","m-live"]
+  };
+  const m = !empty && modes[d.mode];
+  mode.className = m ? m[2] : "m-none";
+  mode.replaceChildren(document.createTextNode(m ? m[0] : "SIN DATOS"));
+  mode.appendChild(txt("small", m ? m[1] : (d && d.message) || "El bot todavía no ha escrito su estado."));
+
+  const st = $("state"), sub = $("stateSub");
+  if (empty){ st.className = "badge b-none"; st.textContent = "Sin datos"; sub.textContent = ""; }
+  else if (d.halted){ st.className = "badge b-halt"; st.textContent = "Detenido por kill switch"; sub.textContent = d.halt_reason || "Sin motivo registrado"; }
+  else if (d.paused){ st.className = "badge b-pause"; st.textContent = "Pausado"; sub.textContent = "No abre operaciones nuevas. Las abiertas siguen con su stop."; }
+  else { st.className = "badge b-on"; st.textContent = "Activo"; sub.textContent = "Buscando y gestionando operaciones."; }
+  paused = !empty && !!d.paused;
+  $("btnPause").textContent = paused ? "Reanudar" : "Pausar nuevas operaciones";
+  $("btnPause").disabled = empty; $("btnClose").disabled = empty;
+
+  // Antigüedad de los datos
+  const stale = $("stale");
+  const t = !empty && d.updated ? Date.parse(d.updated.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN;
+  if (!empty && isFinite(t)){
+    const age = Date.now() - t;
+    $("upd").textContent = "Actualizado " + new Date(t).toLocaleTimeString("es-MX");
+    if (age > STALE_MS){ stale.style.display = "block"; stale.textContent = "Los datos tienen " + Math.round(age/60000) + " minutos de antigüedad. Es posible que el bot esté apagado."; }
+    else stale.style.display = "none";
+  } else { $("upd").textContent = "Esperando datos"; stale.style.display = "none"; }
+  if (empty){ ["equity","dayPnl","totPnl","ddNow"].forEach(i => $(i).textContent = "-"); return; }
+
+  const eq = d.equity, ds = d.day_start;
+  $("equity").textContent = money(eq);
+  $("market").textContent = d.market === "futures" ? "Mercado de futuros" : "Mercado spot (sin apalancamiento)";
+  const dp = eq - ds;
+  $("dayPnl").textContent = money(dp, true); cls($("dayPnl"), dp);
+  $("dayPct").textContent = ds ? pct(dp/ds) + " desde el inicio del día" : "";
+
+  // Total: el bot no guarda el capital inicial, se recuerda el primero visto en este navegador
+  const key = "tk_base_" + d.mode;
+  let base = parseFloat(localStorage.getItem(key));
+  if (!isFinite(base)){ base = eq; localStorage.setItem(key, String(base)); }
+  const tp = eq - base;
+  $("totPnl").textContent = money(tp, true); cls($("totPnl"), tp);
+  $("totSub").textContent = "Desde " + money(base) + ", el primer capital que vio el panel";
+
+  // Caída
+  const lim = d.limits || {};
+  const dd = d.peak > 0 ? Math.max(0, (d.peak - eq)/d.peak) : 0;
+  $("ddNow").textContent = pct(dd);
+  $("ddLim").textContent = "de un límite de " + pct(lim.max_drawdown, 1);
+  const r = lim.max_drawdown > 0 ? Math.min(1, dd/lim.max_drawdown) : 0;
+  const bar = $("ddBar");
+  bar.style.width = (r*100) + "%";
+  bar.style.background = r >= .8 ? "var(--bad)" : r >= .5 ? "#c58b00" : "var(--good)";
+  $("ddSub").textContent = "Máximo de capital: " + money(d.peak) + ". Si la caída llega al límite, el bot se detiene solo.";
+
+  // Precios
+  const pr = $("prices"); pr.replaceChildren();
+  const syms = Object.keys(d.prices || {});
+  if (!syms.length){ const tr = document.createElement("tr"); const td = txt("td","Sin precios","empty"); td.colSpan = 2; tr.append(td); pr.append(tr); }
+  syms.forEach(s => { const tr = document.createElement("tr"); tr.append(txt("td", s), txt("td", num(d.prices[s], d.prices[s] < 10 ? 4 : 2), "n")); pr.append(tr); });
+
+  // Límites
+  const L = $("limits"); L.replaceChildren();
+  [["Riesgo por operación", pct(lim.risk_per_trade,1)],["Caída máxima (kill switch)", pct(lim.max_drawdown,1)],
+   ["Pérdida máxima diaria", pct(lim.daily_loss_limit,1)],["Apalancamiento máximo", lim.max_leverage != null ? num(lim.max_leverage,1) + "x" : "-"]]
+   .forEach(([a,b]) => L.append(txt("dt",a), txt("dd",b)));
+
+  // Posiciones
+  const pb = $("positions"); pb.replaceChildren();
+  const ps = Object.keys(d.positions || {});
+  if (!ps.length){ const tr = document.createElement("tr"); const td = txt("td","No hay posiciones abiertas","empty"); td.colSpan = 6; tr.append(td); pb.append(tr); }
+  ps.forEach(s => {
+    const p = d.positions[s], price = (d.prices || {})[s];
+    const short = /short|sell/i.test(String(p.side));
+    const q = Math.abs(p.qty);
+    const pnl = typeof price === "number" ? (short ? p.entry - price : price - p.entry) * q : NaN;
+    const tr = document.createElement("tr");
+    const c = txt("td", money(pnl, true), "n"); cls(c, pnl);
+    tr.append(txt("td", s), txt("td", short ? "Corto" : "Largo"), txt("td", num(p.entry), "n"), txt("td", num(p.stop), "n"), txt("td", num(q, 5), "n"), c);
+    pb.append(tr);
+  });
+
+  // Eventos
+  const ev = $("events"); ev.replaceChildren();
+  const list = (d.events || []).slice().reverse();
+  if (!list.length) ev.append(txt("li","Sin eventos","empty"));
+  list.forEach(e => ev.append(txt("li", String(e))));
+}
+
+async function refresh(){
+  try {
+    const r = await fetch("/api/status", {cache:"no-store"});
+    render(await r.json());
+  } catch(e){
+    $("upd").textContent = "No se pudo conectar con el panel";
+  }
+}
+
+async function send(body, okMsg){
+  $("msg").textContent = "Enviando";
+  try {
+    const r = await fetch("/api/control", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    if (!r.ok) throw new Error();
+    $("msg").textContent = okMsg;
+  } catch(e){ $("msg").textContent = "No se pudo enviar la orden. Intenta de nuevo."; }
+  setTimeout(() => { $("msg").textContent = ""; }, 8000);
+}
+
+$("btnPause").onclick = async () => {
+  const want = !paused;
+  await send({paused: want}, want ? "Pausa enviada. El bot la aplica en su próximo ciclo." : "Reanudación enviada. El bot la aplica en su próximo ciclo.");
+};
+const ov = $("overlay");
+function closeDlg(){ ov.classList.remove("show"); $("btnClose").focus(); }
+$("btnClose").onclick = () => { ov.classList.add("show"); $("dlgNo").focus(); };
+$("dlgNo").onclick = closeDlg;
+$("dlgYes").onclick = async () => { closeDlg(); await send({close_all:true}, "Orden de cierre enviada. El bot la ejecuta en su próximo ciclo."); };
+ov.addEventListener("click", e => { if (e.target === ov) closeDlg(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ov.classList.contains("show")) closeDlg(); });
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

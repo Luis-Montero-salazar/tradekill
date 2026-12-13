@@ -1,0 +1,29 @@
+# Uso: docker compose up -d --build
+# Modo por defecto: paper (simulación). Para testnet o live, cambia TK_MODE en el archivo .env
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    environment:
+      TK_MODE: ${TK_MODE:-paper}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./state:/app/state
+      - ./logs:/app/logs
+    working_dir: /app
+  panel:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "tradekill.web.server"]
+    environment:
+      TK_PANEL_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8765:8765"   # solo accesible desde tu computadora
+    volumes:
+      - ./state:/app/state
+  backtest:
+    build: .
+    profiles: ["tools"]
+    command: ["python", "run_backtest.py", "--years", "4"]
