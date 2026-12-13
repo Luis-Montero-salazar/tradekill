@@ -182,6 +182,9 @@ def cycle(c, mode, ex, data_ex, st, guard):
                     if mode != "paper":
                         st["pos"][s] = p
                     log.info("ABRIR %s %s qty=%.5f stop=%.2f", side, s, qty, stop); events.append(f"{time.strftime('%H:%M:%S')} ABRIR {side} {s} qty={qty:.5f} stop={stop:.2f}")
+                else:
+                    log.warning("%s: la orden no se abrió (posible mínimo de Binance, qty=%.5f ≈ %.2f USDT)", s, qty, qty * prices[s])
+                    events.append(f"{time.strftime('%H:%M:%S')} ORDEN NO ABIERTA {s}: monto {qty * prices[s]:.2f} USDT bajo el mínimo")
         elif act == "close" and pos:
             ex.close(s, prices[s], data) if mode == "paper" else ex.close(s, pos["side"], pos["qty"])
             st["pos"].pop(s, None) if mode != "paper" else None
