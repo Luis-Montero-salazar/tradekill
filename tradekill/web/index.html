@@ -92,6 +92,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="card">
     <h2>Controles</h2>
     <div class="actions">
+      <button id="btnRun" class="sec">Detener bot</button>
       <button id="btnPause" class="sec">Pausar nuevas operaciones</button>
       <button id="btnClose" class="danger">Cerrar todas las posiciones</button>
       <span id="msg" role="status"></span>
@@ -114,7 +115,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 "use strict";
 const $ = id => document.getElementById(id);
 const STALE_MS = 3 * 60 * 1000;
-let paused = false, lastData = null;
+let paused = false, running = true, lastData = null;
 
 function money(v, sign){
   if (typeof v !== "number" || !isFinite(v)) return "-";
@@ -146,15 +147,21 @@ function render(d){
   const st = $("state"), sub = $("stateSub");
   if (empty){ st.className = "badge b-none"; st.textContent = "Sin datos"; sub.textContent = ""; }
   else if (d.halted){ st.className = "badge b-halt"; st.textContent = "Detenido por kill switch"; sub.textContent = d.halt_reason || "Sin motivo registrado"; }
+  else if (d.running === false){ st.className = "badge b-pause"; st.textContent = "Detenido por ti"; sub.textContent = "No hace nada nuevo. Las posiciones abiertas conservan su stop en el exchange."; }
+  else if (d.last_error){ st.className = "badge b-halt"; st.textContent = "Con errores"; sub.textContent = "Último error: " + d.last_error; }
   else if (d.paused){ st.className = "badge b-pause"; st.textContent = "Pausado"; sub.textContent = "No abre operaciones nuevas. Las abiertas siguen con su stop."; }
   else { st.className = "badge b-on"; st.textContent = "Activo"; sub.textContent = "Buscando y gestionando operaciones."; }
   paused = !empty && !!d.paused;
+  running = empty || d.running !== false;
+  $("btnRun").textContent = running ? "Detener bot" : "Iniciar bot";
+  $("btnRun").disabled = empty;
   $("btnPause").textContent = paused ? "Reanudar" : "Pausar nuevas operaciones";
   $("btnPause").disabled = empty; $("btnClose").disabled = empty;
 
   // Antigüedad de los datos
   const stale = $("stale");
-  const t = !empty && d.updated ? Date.parse(d.updated.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN;
+  const ref = d && (d.last_ok || d.updated);
+  const t = !empty && ref ? Date.parse(ref.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN;
   if (!empty && isFinite(t)){
     const age = Date.now() - t;
     $("upd").textContent = "Actualizado " + new Date(t).toLocaleTimeString("es-MX");
@@ -242,6 +249,10 @@ async function send(body, okMsg){
   setTimeout(() => { $("msg").textContent = ""; }, 8000);
 }
 
+$("btnRun").onclick = async () => {
+  const want = !running;
+  await send({running: want}, want ? "Inicio enviado. El bot lo aplica en unos segundos." : "Detención enviada. El bot la aplica en unos segundos.");
+};
 $("btnPause").onclick = async () => {
   const want = !paused;
   await send({paused: want}, want ? "Pausa enviada. El bot la aplica en su próximo ciclo." : "Reanudación enviada. El bot la aplica en su próximo ciclo.");

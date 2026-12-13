@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, data or EMPTY)
         if path == "/api/control":
             c = read_json(STATE / "control.json")
-            return self._send(200, {"paused": bool(c.get("paused")), "close_all": bool(c.get("close_all"))})
+            return self._send(200, {"paused": bool(c.get("paused")), "close_all": bool(c.get("close_all")), "running": c.get("running", True) is not False})
         self._send(404, {"error": "no encontrado"})
 
     def do_POST(self):
@@ -94,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self._send(400, {"error": "se esperaba un objeto"})
         upd = {}
-        for k in ("paused", "close_all"):
+        for k in ("paused", "close_all", "running"):
             if k in body:
                 if not isinstance(body[k], bool):
                     return self._send(400, {"error": f"{k} debe ser verdadero o falso"})
@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
         f = STATE / "control.json"
         cur = read_json(f)
         cur.update(upd)
-        cur = {"paused": bool(cur.get("paused")), "close_all": bool(cur.get("close_all"))}
+        cur = {"paused": bool(cur.get("paused")), "close_all": bool(cur.get("close_all")), "running": cur.get("running", True) is not False}
         try:
             write_json_atomic(f, cur)
         except OSError:
