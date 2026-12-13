@@ -21,7 +21,7 @@ def load_env():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default=os.getenv("TK_MODE", "paper"), choices=["paper", "testnet", "live"])
-    ap.add_argument("--poll", type=int, default=60, help="segundos entre revisiones")
+    ap.add_argument("--poll", type=int, default=int(os.getenv("TK_POLL", "30")), help="segundos entre revisiones")
     a = ap.parse_args()
     load_env()
     Path("logs").mkdir(exist_ok=True)
@@ -29,6 +29,13 @@ def main():
                         handlers=[logging.StreamHandler(), logging.FileHandler("logs/tradekill.log")])
     c = Config()
     mode = a.mode
+    tf = os.getenv("TK_TIMEFRAME", "").strip()
+    if tf:
+        if mode == "paper" and tf in ("1m", "5m", "15m", "1h", "4h"):
+            c.timeframe = tf
+            log.warning("MODO PRUEBA: velas de %s solo en simulación. No es para dinero real.", tf)
+        else:
+            log.warning("TK_TIMEFRAME ignorado: solo se permite en modo paper. Se usa %s.", c.timeframe)
     if mode == "live" and os.getenv("TK_LIVE_CONFIRM") != LIVE_PHRASE:
         sys.exit("Modo live bloqueado. Falta TK_LIVE_CONFIRM. Prueba primero semanas en paper y testnet.")
     key, sec = os.getenv("BINANCE_API_KEY", ""), os.getenv("BINANCE_API_SECRET", "")

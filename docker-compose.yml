@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       TK_MODE: ${TK_MODE:-paper}
+      TK_TIMEFRAME: ${TK_TIMEFRAME:-}   # solo prueba en paper: 1m, 5m, 15m, 1h. Vacío = 4h
     env_file:
       - path: .env
         required: false
