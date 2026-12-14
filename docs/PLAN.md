@@ -8,7 +8,10 @@ Estado al 14 de diciembre de 2026. Este documento es la guía de trabajo del pro
 - Hoy corre en simulación (paper) con 10 USD de capital, sobre BNB, BTC y ETH. Nota: `Config.symbols` en el código solo trae `BNB/USDT`; hay que alinear la configuración con lo que de verdad se está probando.
 - Mercado `spot` por defecto (solo long). El short existe solo en futuros y está apagado.
 - Riesgo actual: 1% del capital por operación, límite diario de pérdida 2%, kill switch a 10% de drawdown, sin apalancamiento.
-- Resultado del backtest de 6 años: cerca de 4% anual, sin ventaja clara frente a comprar y mantener. Es el hallazgo central: **hoy no hay evidencia de que la estrategia gane dinero después de costos**.
+- Resultado del backtest de 6 años (BNB, riesgo 1%, sin mínimo de orden): cerca de 4% anual con caída máxima de 13%. Comprar y mantener BNB dio cerca de 49% anual, pero con caída máxima de 72%. Sin las 5 mejores operaciones el resultado es negativo. Es el hallazgo central: **hoy no hay evidencia de que la estrategia gane dinero después de costos**.
+- Por qué no había operaciones: con riesgo de 1% y stop a 3 ATR, con 10 USDT la orden salía de unos 2.8 USDT, bajo el mínimo de Binance (cerca de 5 USDT). El PR 5 sube `risk_per_trade` a 5% solo en simulación (aprobado por Luis) para que las órdenes superen el mínimo, siempre con tope de 1x de exposición.
+- Meta realista: con 10 USDT, un 10% anual son 1 USDT. El valor de esta etapa es aprender y validar con riesgo mínimo, no ganar dinero. No se sube el capital hasta que la evidencia lo justifique.
+- Ya corregido: kill switch persistente y visible, paper con comisión y mínimo de orden, panel que avisa si el bot está parado, CI y revisión por PR.
 - Ya existe: panel web local, CI (pytest, lint, sintaxis del panel, backtest sintético, Docker), CODEOWNERS y flujo de PR con agente revisor SQA (`docs/FLUJO_PR.md`).
 - Puntos débiles conocidos del código:
   - Con 10 USD y un mínimo de orden de unos 5.5 USDT, el tamaño por riesgo casi nunca cabe; en la práctica el bot opera "todo o nada" o no opera.
@@ -43,6 +46,8 @@ Salida: `main` limpio, sin ramas colgadas, README al día, CI en verde.
 - Reintentos con espera creciente en llamadas de red; el bot nunca debe morir por un error de datos.
 - Prueba de tamaño mínimo: con 10 USD, definir explícitamente qué hace el bot (no operar, o usar notional mínimo con riesgo mayor, decisión de Luis) y registrarlo.
 - Latido y reinicio automático (Docker con `restart: unless-stopped`).
+- Detectar huecos de datos y reinicios (el equipo se suspendió unas 13 horas): no operar con datos viejos.
+- Stop real en spot que no pueda quedar sin ejecutarse en una caída brusca (orden OCO o stop límite con margen).
 
 Salida: 14 días seguidos de paper sin caídas ni estados inconsistentes; cobertura de pruebas en `executor.py` y `bot.py` sobre los caminos de error.
 
@@ -56,6 +61,9 @@ Salida: 14 días seguidos de paper sin caídas ni estados inconsistentes; cobert
   - Prueba de robustez: Monte Carlo remuestreando operaciones y desplazando la fecha de inicio.
 - Candidatos a evaluar (uno por vez, cada uno con su PR y su reporte): tamaño por volatilidad objetivo, filtro de régimen (por ejemplo, solo operar si EMA200 sube), velas de 1d en lugar de 4h, salidas por tiempo, cartera con correlación entre BNB, BTC y ETH, short en futuros (solo estudio, sin ejecutar).
 - Guardar los reportes en `research/` con datos, parámetros y fecha, para poder reproducirlos.
+
+- Variantes de pocas perillas a probar: marco diario contra 4h, canal de entrada de 20 contra 55, EMA de 100 contra 200, multiplicador de stop de 2 a 4. Usar `research/estudio_estrategia.py` (entrenamiento y validación separados).
+- Criterios para aprobar una variante: positiva después de costos en ambas mitades del periodo, al menos 30 operaciones, caída máxima menor a 15%, y que siga positiva al quitar las 5 mejores operaciones.
 
 Salida: una estrategia candidata con, después de costos, retorno mayor que comprar y mantener ajustado por riesgo o drawdown claramente menor, positiva en la mayoría de las ventanas walk-forward. Si ninguna candidata cumple, la conclusión válida es "no hay ventaja" y se decide con Luis si se detiene el proyecto o se cambia de enfoque. Eso también es un resultado.
 
@@ -90,7 +98,16 @@ Etapas obligatorias, en orden. No se salta ninguna.
 
 Criterios para detener o volver atrás (cualquiera basta): kill switch activado, drawdown real mayor que el peor del backtest, una orden sin stop, estado inconsistente con el exchange, resultado muy por debajo del backtest durante 2 meses.
 
-## 4. Orden de PRs sugerido
+## 4. Roles y reglas de trabajo
+
+- Experto en trading: define hipótesis y criterios, y revisa resultados.
+- Programador: implementa cambios en PR pequeños.
+- Revisor SQA: revisa cada PR según `docs/FLUJO_PR.md`.
+- Luis: aprueba todo cambio en riesgo, ejecución y configuración, y cada paso de fase.
+- Los resultados de estudios se guardan en `research/` con fecha y datos usados.
+- Riesgos conocidos: sobreajuste, pocas operaciones (un activo a 4h genera pocas señales), peso de comisiones y mínimo de orden con 10 USDT, y fallas operativas (suspensión del equipo, red caída, stop no ejecutado).
+
+## 5. Orden de PRs sugerido
 
 1. Fase 0: limpieza de ramas, `.gitignore`, alinear `Config`, README.
 2. Pruebas de ejecutores con exchange simulado.
@@ -101,13 +118,12 @@ Criterios para detener o volver atrás (cualquiera basta): kill switch activado,
 7. Endurecimiento de riesgo y pruebas de límites.
 8. Documentación de paso a testnet y live.
 
-## 5. Decisiones que necesita Luis
+## 6. Decisiones que necesita Luis
 
-- Qué hacer con 10 USD y el mínimo de orden: no operar, o aceptar más riesgo por operación.
 - Si el proyecto continúa cuando el backtest honesto no muestre ventaja (se recomienda detener la ruta a dinero real en ese caso).
 - Canal de alertas (Telegram o correo).
 - Capital máximo que acepta perder en la etapa live.
 
-## 6. Aviso
+## 7. Aviso
 
 Ningún bot garantiza ganancias. Operar con dinero real puede causar pérdida total del capital. Este plan reduce el riesgo, no lo elimina.
