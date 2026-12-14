@@ -1,11 +1,11 @@
 """Panel local de TradeKill. Solo librería estándar, solo 127.0.0.1."""
 import json
 import os
-import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import os
+from ..files import write_json
+
 HOST, PORT = os.environ.get("TK_PANEL_HOST", "127.0.0.1"), 8765
 HERE = Path(__file__).resolve().parent
 STATE = Path("state")
@@ -19,21 +19,6 @@ def read_json(path):
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
-
-
-def write_json_atomic(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        os.replace(tmp, path)
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -103,13 +88,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "nada que actualizar"})
         f = STATE / "control.json"
         cur = read_json(f)
-        cur.update(upd)
-        cur = {"paused": bool(cur.get("paused")), "close_all": bool(cur.get("close_all")), "running": cur.get("running", True) is not False}
+        cur.update(upd)  # conserva las demás claves del archivo (p. ej. running)
         try:
-            write_json_atomic(f, cur)
+            write_json(f, cur)
         except OSError:
             return self._send(500, {"error": "no se pudo escribir control.json"})
-        self._send(200, cur)
+        self._send(200, {"paused": bool(cur.get("paused")), "close_all": bool(cur.get("close_all")), "running": cur.get("running", True) is not False})
 
     def log_message(self, fmt, *args):
         pass

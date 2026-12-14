@@ -77,7 +77,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <h2>Caída desde el máximo frente al límite</h2>
     <div><span id="ddNow" class="big">-</span> <span id="ddLim" class="sub"></span></div>
     <div class="bar"><div id="ddBar"></div></div>
-    <div id="ddSub" class="sub">Si la caída llega al límite, el bot se detiene solo (kill switch).</div>
+    <div id="ddSub" class="sub">Si la caída llega al límite, el bot deja de abrir operaciones (kill switch).</div>
   </div>
 
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
@@ -133,6 +133,9 @@ function pct(v, d){ return typeof v === "number" && isFinite(v) ? (v*100).toFixe
 function cls(el, v){ el.classList.toggle("pos", v > 0); el.classList.toggle("neg", v < 0); }
 function txt(tag, text, c){ const e = document.createElement(tag); e.textContent = text; if (c) e.className = c; return e; }
 
+function parseDate(s){ return Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")); }
+function isOld(s){ const t = s ? parseDate(s) : NaN; return isFinite(t) && Date.now() - t > STALE_MS; }
+
 function render(d){
   lastData = d;
   const empty = !d || d.empty;
@@ -149,7 +152,8 @@ function render(d){
 
   const st = $("state"), sub = $("stateSub");
   if (empty){ st.className = "badge b-none"; st.textContent = "Sin datos"; sub.textContent = ""; }
-  else if (d.halted){ st.className = "badge b-halt"; st.textContent = "Detenido por kill switch"; sub.textContent = d.halt_reason || "Sin motivo registrado"; }
+  else if (d.halted){ st.className = "badge b-halt"; st.textContent = "Detenido por kill switch"; sub.textContent = (d.halt_reason || "Sin motivo registrado") + ". No abre; vigila los stops."; }
+  else if (isOld(d.heartbeat || d.updated)){ st.className = "badge b-halt"; st.textContent = "Sin latido"; sub.textContent = "El bot no responde. Puede estar apagado."; }
   else if (d.running === false){ st.className = "badge b-pause"; st.textContent = "Detenido por ti"; sub.textContent = "No hace nada nuevo. Las posiciones abiertas conservan su stop en el exchange."; }
   else if (d.last_error){ st.className = "badge b-halt"; st.textContent = "Con errores"; sub.textContent = "Último error: " + d.last_error; }
   else if (d.paused){ st.className = "badge b-pause"; st.textContent = "Pausado"; sub.textContent = "No abre operaciones nuevas. Las abiertas siguen con su stop."; }
@@ -180,13 +184,11 @@ function render(d){
   $("dayPnl").textContent = money(dp, true); cls($("dayPnl"), dp);
   $("dayPct").textContent = ds ? pct(dp/ds) + " desde el inicio del día" : "";
 
-  // Total: el bot no guarda el capital inicial, se recuerda el primero visto en este navegador
-  const key = "tk_base_" + d.mode;
-  let base = parseFloat(localStorage.getItem(key));
-  if (!isFinite(base)){ base = eq; localStorage.setItem(key, String(base)); }
+  // Total: contra el capital inicial que guarda el bot
+  const base = d.start_equity;
   const tp = eq - base;
   $("totPnl").textContent = money(tp, true); cls($("totPnl"), tp);
-  $("totSub").textContent = "Desde " + money(base) + ", el primer capital que vio el panel";
+  $("totSub").textContent = typeof base === "number" ? "Desde " + money(base) + ", el capital inicial del bot" : "";
 
   // Caída
   const lim = d.limits || {};
@@ -197,7 +199,7 @@ function render(d){
   const bar = $("ddBar");
   bar.style.width = (r*100) + "%";
   bar.style.background = r >= .8 ? "var(--bad)" : r >= .5 ? "#c58b00" : "var(--good)";
-  $("ddSub").textContent = "Máximo de capital: " + money(d.peak) + ". Si la caída llega al límite, el bot se detiene solo.";
+  $("ddSub").textContent = "Máximo de capital: " + money(d.peak) + ". Si la caída llega al límite, el bot deja de abrir operaciones.";
 
   // Precios
   const pr = $("prices"); pr.replaceChildren();

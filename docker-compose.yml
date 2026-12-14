@@ -7,6 +7,7 @@ services:
     environment:
       TK_MODE: ${TK_MODE:-paper}
       TK_TIMEFRAME: ${TK_TIMEFRAME:-}   # solo prueba en paper: 1m, 5m, 15m, 1h. Vacío = 4h
+      TK_PAPER_EQUITY: ${TK_PAPER_EQUITY:-10000}
     env_file:
       - path: .env
         required: false
