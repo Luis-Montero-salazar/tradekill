@@ -228,9 +228,9 @@ function render(d){
 
   // Diagnóstico por símbolo
   const dg = $("diag"); dg.replaceChildren();
-  const dd = Object.entries(d.diagnostics || {});
-  if (!dd.length) dg.append(txt("li","Aún no se ha cerrado ninguna vela","empty"));
-  dd.forEach(([k, v]) => dg.append(txt("li", k + " (" + String(v.candle || "").slice(0,16) + "): " + String(v.text || ""))));
+  const diags = Object.entries(d.diagnostics || {});
+  if (!diags.length) dg.append(txt("li","Aún no se ha cerrado ninguna vela","empty"));
+  diags.forEach(([k, v]) => dg.append(txt("li", k + " (" + String(v.candle || "").slice(0,16) + "): " + String(v.text || ""))));
 
   // Eventos
   const ev = $("events"); ev.replaceChildren();
