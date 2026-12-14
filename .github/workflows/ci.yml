@@ -19,6 +19,10 @@ jobs:
         run: ruff check . --select E9,F63,F7,F82
       - name: Pruebas
         run: python -m pytest -q
+      - name: Sintaxis del script del panel
+        run: |
+          sed -n '/<script>/,/<\/script>/p' tradekill/web/index.html | sed '1d;$d' > /tmp/panel.js
+          node --check /tmp/panel.js
       - name: Backtest de humo (datos sintéticos)
         run: python run_backtest.py --synthetic
 
