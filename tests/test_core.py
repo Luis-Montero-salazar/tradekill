@@ -8,8 +8,8 @@ from tradekill.synthetic import make_series
 
 def test_position_risk_is_capped():
     c = Config()
-    q = position_size(10_000, 50_000, 49_000, c)
-    assert abs(q * 1000 - 10_000 * c.risk_per_trade) < 1e-6      # pierde 0.5% si salta el stop
+    q = position_size(10_000, 50_000, 45_000, c)
+    assert abs(q * 5000 - 10_000 * c.risk_per_trade) < 1e-6      # pierde risk_per_trade si salta el stop
     q2 = position_size(10_000, 50_000, 49_990, c)                # stop muy cerca: lo limita el apalancamiento
     assert q2 * 50_000 <= 10_000 * c.max_leverage + 1e-6
 
