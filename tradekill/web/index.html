@@ -42,6 +42,7 @@ td.n,th.n{text-align:right;font-family:var(--mono)}
 dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 12px}
 dt{color:var(--muted)} dd{margin:0;font-family:var(--mono);text-align:right}
 #events{font:13px/1.6 var(--mono);max-height:260px;overflow:auto;margin:0;padding:0;list-style:none}
+#diag{font:13px/1.6 var(--mono);margin:0;padding:0;list-style:none}
 #events li{padding:2px 0;border-bottom:1px dotted var(--line)}
 .actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 button{font:600 15px var(--sans);padding:10px 18px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
@@ -99,6 +100,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
     <p class="note">El bot decide solo cuándo comprar y vender. Este panel no puede abrir operaciones: únicamente puede pausar las nuevas o cerrar las que ya están abiertas.</p>
   </div>
+
+  <div class="card"><h2>Por qué no hay operaciones (última vela analizada)</h2><ul id="diag"><li class="empty">Aún no se ha cerrado ninguna vela</li></ul></div>
 
   <div class="card"><h2>Registro de eventos recientes</h2><ul id="events"><li class="empty">Sin eventos</li></ul></div>
 </main>
@@ -222,6 +225,12 @@ function render(d){
     tr.append(txt("td", s), txt("td", short ? "Corto" : "Largo"), txt("td", num(p.entry), "n"), txt("td", num(p.stop), "n"), txt("td", num(q, 5), "n"), c);
     pb.append(tr);
   });
+
+  // Diagnóstico por símbolo
+  const dg = $("diag"); dg.replaceChildren();
+  const dd = Object.entries(d.diagnostics || {});
+  if (!dd.length) dg.append(txt("li","Aún no se ha cerrado ninguna vela","empty"));
+  dd.forEach(([k, v]) => dg.append(txt("li", k + " (" + String(v.candle || "").slice(0,16) + "): " + String(v.text || ""))));
 
   // Eventos
   const ev = $("events"); ev.replaceChildren();
