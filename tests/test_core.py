@@ -42,7 +42,8 @@ def _fake_data(breakout=True, n=401, seed=3):
         close[-2] = close[:-2].max() * 1.01
         close[-1] = close[-2]
     op = np.r_[close[0], close[:-1]]
-    idx = pd.date_range("2026-01-01", periods=n, freq="5min", tz="UTC")
+    # la última vela está en curso: así la señal es reciente
+    idx = pd.date_range(end=pd.Timestamp.now(tz="UTC").floor("5min"), periods=n, freq="5min")
     return pd.DataFrame(dict(open=op, high=np.maximum(op, close) * 1.0005,
                              low=np.minimum(op, close) * 0.9995, close=close, volume=1.0), index=idx)
 

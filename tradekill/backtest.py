@@ -41,7 +41,7 @@ def backtest(df, c: Config, equity0=10_000.0):
                 pass
             else:
                 qty = position_size(eq, px, stop, c)
-                if qty > 0:
+                if qty > 0 and qty * px >= c.min_notional:
                     eq -= qty * px * c.fee
                     pos = dict(side=side, entry=px, stop=stop, qty=qty)
         m2m = 0.0

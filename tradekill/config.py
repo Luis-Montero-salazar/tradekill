@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass, field
 
 
@@ -19,11 +20,18 @@ class Config:
     daily_loss_limit: float = 0.02     # se detiene el día si pierde 2%
     max_drawdown: float = 0.10         # kill switch: se detiene si cae 10% desde el máximo
     # Costes (para backtest y paper)
-    fee: float = 0.0005                # 0.05% por lado (taker)
+    fee: float = None                  # por lado; si no se indica: 0.1% spot, 0.05% futuros
     slippage: float = 0.0002
     allow_short: bool = False          # el short solo existe en futuros; se ignora en spot
 
     min_notional: float = 5.5          # mínimo de orden de Binance (aprox 5 USDT) con margen
+    # Solo cuenta al crear un estado nuevo de paper; uno existente conserva su efectivo
+    paper_equity: float = field(default_factory=lambda: float(os.getenv("TK_PAPER_EQUITY") or 10_000))
+    max_signal_delay: int = 600        # segundos tras el cierre de vela; después no se abre
+
+    def __post_init__(self):
+        if self.fee is None:
+            self.fee = 0.001 if self.market == "spot" else 0.0005
 
     def shorts_enabled(self):
         return self.market == "futures" and self.allow_short
