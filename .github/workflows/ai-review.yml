@@ -1,0 +1,42 @@
+name: Revisión IA
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  review:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/commits/${{ github.event.workflow_run.head_sha }}/pulls" --jq '.[0].number')
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Revisor IA
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Eres el revisor independiente del PR #${{ steps.pr.outputs.number }} de ${{ github.repository }}.
+            Revisa el diff buscando errores lógicos, fallos en los límites de riesgo, claves o secretos
+            expuestos, y que el cambio coincida con la descripción. TradeKill opera con dinero real:
+            sé estricto con risk.py, executor.py y config.py.
+            Si NO hay problemas, ejecuta: gh pr edit ${{ steps.pr.outputs.number }} --add-label ia-aprobado
+            Si hay problemas, quita la etiqueta (gh pr edit ... --remove-label ia-aprobado) y deja
+            comentarios con gh pr comment. No hagas cambios al código.
+          claude_args: '--allowedTools "Bash(gh pr:*),Bash(gh api:*),Bash(git diff:*),Bash(git log:*)"'

@@ -1,0 +1,6 @@
+# Archivos que mueven dinero o riesgo: requieren aprobación de Luis
+/tradekill/risk.py      @Luxzor
+/tradekill/executor.py  @Luxzor
+/tradekill/config.py    @Luxzor
+/.env.example           @Luxzor
+/.github/               @Luxzor
