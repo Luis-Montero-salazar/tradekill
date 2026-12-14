@@ -13,7 +13,7 @@ class Config:
     atr_period: int = 14
     atr_stop_mult: float = 3.0
     # Riesgo
-    risk_per_trade: float = 0.01       # 1% del capital arriesgado por operación
+    risk_per_trade: float = 0.05       # 5% del capital arriesgado por operación (con 10 USDT, 1% da órdenes bajo el mínimo de Binance)
     max_leverage: float = 1.0          # sin apalancamiento por defecto
     max_total_leverage: float = 1.0
     daily_loss_limit: float = 0.02     # se detiene el día si pierde 2%
